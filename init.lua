@@ -24,8 +24,6 @@ vim.o.confirm = true
 vim.o.updatetime = 250
 vim.o.timeoutlen = 600
 
-vim.o.breakindent = true
-
 vim.o.undofile = true
 vim.o.signcolumn = "yes"
 
@@ -38,7 +36,7 @@ vim.opt.listchars = { tab = "│ ", trail = "·", nbsp = "␣" }
 vim.o.inccommand = "split"
 vim.o.cursorline = true
 
--- Enable mouse mode, can be useful for resizing splits for example!
+-- Enable mouse mode
 vim.o.mouse = "a"
 
 -- to sync os clipboard and nvim
@@ -49,22 +47,26 @@ end)
 -- keymappings
 vim.keymap.set("n", "<Esc>", "<cmd>nohlsearch<CR>")
 
+-- Toggle a terminal split, reusing the same shell between toggles
 local term = { buf = nil, win = nil }
 local function toggle_term()
 	if term.win and vim.api.nvim_win_is_valid(term.win) then
 		vim.api.nvim_win_close(term.win, true)
 		term.win = nil
-		term.buf = nil
+		return
+	end
+	vim.cmd("belowright split")
+	term.win = vim.api.nvim_get_current_win()
+	if term.buf and vim.api.nvim_buf_is_valid(term.buf) then
+		vim.api.nvim_win_set_buf(term.win, term.buf)
 	else
-		vim.cmd("belowright split")
-		term.win = vim.api.nvim_get_current_win()
 		vim.cmd("terminal")
 		term.buf = vim.api.nvim_get_current_buf()
-		vim.cmd("startinsert")
 	end
+	vim.cmd("startinsert")
 end
 
-vim.keymap.set("n", "<leader><leader>t", toggle_term, { noremap = true, silent = true, desc = "[T]erminal" })
+vim.keymap.set("n", "<leader><leader>t", toggle_term, { silent = true, desc = "[T]erminal" })
 vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
 
 vim.keymap.set("n", "<C-d>", "<C-d>zz")
@@ -92,11 +94,10 @@ vim.keymap.set("n", "Q", "<nop>")
 vim.keymap.set("v", "<", "<gv")
 vim.keymap.set("v", ">", ">gv")
 
-vim.keymap.set("v", "y", "mcy`c")
-
 vim.keymap.set("n", "<leader><leader>rn", "<cmd>set relativenumber!<CR>")
 
-vim.api.nvim_set_keymap("x", "y", "ygv<Esc>", { noremap = true, silent = true })
+-- Keep the cursor at the end of the selection after yanking
+vim.keymap.set("x", "y", "ygv<Esc>", { silent = true })
 vim.api.nvim_create_autocmd("TextYankPost", {
 	desc = "Highlight when yanking (copying) text",
 	group = vim.api.nvim_create_augroup("kickstart-highlight-yank", { clear = true }),
@@ -212,7 +213,7 @@ require("which-key").setup({
 	spec = {
 		{ "<leader>s", group = "[S]earch", mode = { "n", "v" } },
 		{ "<leader>t", group = "[T]oggle" },
-		{ "<leader>h", group = "Git [H]unk", mode = { "n", "v" } }, -- Enable gitsigns recommended keymaps first
+		{ "<leader>r", group = "[R]efactor", mode = { "n", "x" } },
 		{ "g", group = "LSP Actions", mode = { "n" } },
 	},
 })
@@ -248,18 +249,19 @@ local actions = require("telescope.actions")
 local builtin = require("telescope.builtin")
 local telescope = require("telescope")
 telescope.setup({
-	oldfiles = {
-		cwd_only = true,
-	},
-	buffers = {
-		ignore_current_buffer = true,
-		sort_lastused = true,
+	pickers = {
+		oldfiles = {
+			cwd_only = true,
+		},
+		buffers = {
+			ignore_current_buffer = true,
+			sort_lastused = true,
+		},
 	},
 	defaults = {
 		path_display = { "smart" },
 		mappings = {
 			i = {
-				--				["<CR>"] = actions.select_vertical,
 				["<C-x>"] = actions.delete_buffer,
 			},
 		},
@@ -285,11 +287,6 @@ vim.keymap.set("n", "<leader>s/", function()
 	builtin.current_buffer_fuzzy_find(require("telescope.themes").get_dropdown({
 		winblend = 10,
 		previewer = false,
-		-- attach_mappings = function(_, map)
-		-- 	-- use the normal (non‑split) action for this picker
-		-- 	map("i", "<CR>", actions.select_default)
-		-- 	return true
-		-- end,
 	}))
 end, { desc = "[S]earch by f[/]f in current buffer" })
 
@@ -297,36 +294,17 @@ vim.api.nvim_create_autocmd("LspAttach", {
 	group = vim.api.nvim_create_augroup("telescope-lsp-attach", { clear = true }),
 	callback = function(event)
 		local buf = event.buf
-
-		-- Find references for the word under your cursor.
 		vim.keymap.set("n", "gr", builtin.lsp_references, { buffer = buf, desc = "[G]oto [R]eferences" })
-
-		-- Jump to the implementation of the word under your cursor.
-		-- Useful when your language has ways of declaring types without an actual implementation.
 		vim.keymap.set("n", "gi", builtin.lsp_implementations, { buffer = buf, desc = "[G]oto [I]mplementation" })
-
-		-- Jump to the definition of the word under your cursor.
-		-- This is where a variable was first declared, or where a function is defined, etc.
-		-- To jump back, press <C-t>.
 		vim.keymap.set("n", "gd", builtin.lsp_definitions, { buffer = buf, desc = "[G]oto [D]efinition" })
-
-		-- Fuzzy find all the symbols in your current document.
-		-- Symbols are things like variables, functions, types, etc.
+		vim.keymap.set("n", "gt", builtin.lsp_type_definitions, { buffer = buf, desc = "[G]oto [T]ype Definition" })
 		vim.keymap.set("n", "gO", builtin.lsp_document_symbols, { buffer = buf, desc = "Open Document Symbols" })
-
-		-- Fuzzy find all the symbols in your current workspace.
-		-- Similar to document symbols, except searches over your entire project.
 		vim.keymap.set(
 			"n",
 			"gW",
 			builtin.lsp_dynamic_workspace_symbols,
 			{ buffer = buf, desc = "Open Workspace Symbols" }
 		)
-
-		-- Jump to the type of the word under your cursor.
-		-- Useful when you're not sure what type a variable is and you want to see
-		-- the definition of its *type*, not where it was *defined*.
-		vim.keymap.set("n", "gt", builtin.lsp_type_definitions, { buffer = buf, desc = "[G]oto [T]ype Definition" })
 	end,
 })
 
@@ -335,17 +313,17 @@ vim.pack.add({
 	"https://github.com/theprimeagen/refactoring.nvim",
 })
 
-local rectoring = require("refactoring")
+local refactoring = require("refactoring")
 vim.keymap.set({ "n", "x" }, "<leader>re", function()
-	return rectoring.extract_func()
+	return refactoring.extract_func()
 end, { desc = "[R]efactor by [E]xtracting function", expr = true })
 
 vim.keymap.set({ "n", "x" }, "<leader>rv", function()
-	return rectoring.extract_var()
+	return refactoring.extract_var()
 end, { desc = "[R]efactor by extracting [V]ariable", expr = true })
 
 vim.keymap.set({ "n", "x" }, "<leader>ri", function()
-	return rectoring.inline_var()
+	return refactoring.inline_var()
 end, { desc = "[R]efactor by [I]nlining Variable", expr = true })
 
 -- lsp plugins
@@ -354,33 +332,15 @@ require("fidget").setup({})
 vim.api.nvim_create_autocmd("LspAttach", {
 	group = vim.api.nvim_create_augroup("kickstart-lsp-attach", { clear = true }),
 	callback = function(event)
-		-- NOTE: Remember that Lua is a real programming language, and as such it is possible
-		-- to define small helper and utility functions so you don't have to repeat yourself.
-		--
-		-- In this case, we create a function that lets us more easily define mappings specific
-		-- for LSP related items. It sets the mode, buffer and description for us each time.
 		local map = function(keys, func, desc, mode)
-			mode = mode or "n"
-			vim.keymap.set(mode, keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
+			vim.keymap.set(mode or "n", keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
 		end
 
-		-- Rename the variable under your cursor.
-		--  Most Language Servers support renaming across files, etc.
 		map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
-
-		-- Execute a code action, usually your cursor needs to be on top of an error
-		-- or a suggestion from your LSP for this to activate.
-		map("<leader>.", vim.lsp.buf.code_action, "[G]oto Code [A]ction", { "n", "x" })
-
-		-- WARN: This is not Goto Definition, this is Goto Declaration.
-		--  For example, in C this would take you to the header.
+		map("<leader>.", vim.lsp.buf.code_action, "Code Action", { "n", "x" })
 		map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
 
-		-- The following two autocommands are used to highlight references of the
-		-- word under your cursor when your cursor rests there for a little while.
-		--    See `:help CursorHold` for information about when this is executed
-		--
-		-- When you move your cursor, the highlights will be cleared (the second autocommand).
+		-- Highlight references of the word under the cursor while it rests there
 		local client = vim.lsp.get_client_by_id(event.data.client_id)
 		if client and client:supports_method("textDocument/documentHighlight", event.buf) then
 			local highlight_augroup = vim.api.nvim_create_augroup("kickstart-lsp-highlight", { clear = false })
@@ -405,10 +365,6 @@ vim.api.nvim_create_autocmd("LspAttach", {
 			})
 		end
 
-		-- The following code creates a keymap to toggle inlay hints in your
-		-- code, if the language server you are using supports them
-		--
-		-- This may be unwanted, since they displace some of your code
 		if client and client:supports_method("textDocument/inlayHint", event.buf) then
 			map("<leader>th", function()
 				vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = event.buf }))
@@ -420,7 +376,6 @@ local servers = {
 	gopls = {},
 	stylua = {},
 
-	-- Special Lua Config, as recommended by neovim help docs
 	lua_ls = {
 		on_init = function(client)
 			client.server_capabilities.documentFormattingProvider = false -- Disable formatting (formatting is done by stylua)
@@ -442,8 +397,6 @@ local servers = {
 				},
 				workspace = {
 					checkThirdParty = false,
-					-- NOTE: this is a lot slower and will cause issues when working on your own configuration.
-					--  See https://github.com/neovim/nvim-lspconfig/issues/3189
 					library = vim.tbl_extend("force", vim.api.nvim_get_runtime_file("", true), {
 						"${3rd}/luv/library",
 						"${3rd}/busted/library",
@@ -467,21 +420,7 @@ vim.pack.add({
 	"https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim",
 })
 require("mason").setup({})
-
--- Ensure the servers and tools above are installed
---
--- To check the current status of installed tools and/or manually install
--- other tools, you can run
---    :Mason
---
--- You can press `g?` for help in this menu.
-local ensure_installed = vim.tbl_keys(servers or {})
-vim.list_extend(ensure_installed, {
-	-- You can add other tools here that you want Mason to install
-	table.insert(ensure_installed, "gopls"),
-})
-
-require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
+require("mason-tool-installer").setup({ ensure_installed = vim.tbl_keys(servers) })
 
 for name, server in pairs(servers) do
 	vim.lsp.config(name, server)
@@ -504,11 +443,9 @@ require("conform").setup({
 		end
 	end,
 	default_format_opts = {
-		lsp_format = "fallback", -- Use external formatters if configured below, otherwise use LSP formatting. Set to `false` to disable LSP formatting entirely.
+		lsp_format = "fallback",
 	},
-	-- You can also specify external formatters in here.
 	formatters_by_ft = {
-		-- rust = { 'rustfmt' },
 		python = { "ruff" },
 		lua = { "stylua" },
 	},
@@ -524,61 +461,20 @@ require("luasnip").setup({})
 vim.pack.add({ { src = "https://github.com/saghen/blink.cmp", version = vim.version.range("1.*") } })
 require("blink.cmp").setup({
 	keymap = {
-		-- 'default' (recommended) for mappings similar to built-in completions
-		--   <c-y> to accept ([y]es) the completion.
-		--    This will auto-import if your LSP supports it.
-		--    This will expand snippets if the LSP sent a snippet.
-		-- 'super-tab' for tab to accept
-		-- 'enter' for enter to accept
-		-- 'none' for no mappings
-		--
-		-- For an understanding of why the 'default' preset is recommended,
-		-- you will need to read `:help ins-completion`
-		--
-		-- No, but seriously. Please read `:help ins-completion`, it is really good!
-		--
-		-- All presets have the following mappings:
-		-- <tab>/<s-tab>: move to right/left of your snippet expansion
-		-- <c-space>: Open menu or open docs if already open
-		-- <c-n>/<c-p> or <up>/<down>: Select next/previous item
-		-- <c-e>: Hide menu
-		-- <c-k>: Toggle signature help
-		--
-		-- See `:help blink-cmp-config-keymap` for defining your own keymap
 		preset = "default",
-
 		["<C-CR>"] = { "select_and_accept", "fallback" },
-
-		-- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
-		--    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
 	},
-
 	appearance = {
 		nerd_font_variant = "mono",
 	},
-
 	completion = {
-		-- By default, you may press `<c-space>` to show the documentation.
-		-- Optionally, set `auto_show = true` to show the documentation after a delay.
 		documentation = { auto_show = false, auto_show_delay_ms = 500 },
 	},
-
 	sources = {
 		default = { "lsp", "path", "snippets" },
 	},
-
 	snippets = { preset = "luasnip" },
-
-	-- Blink.cmp includes an optional, recommended rust fuzzy matcher,
-	-- which automatically downloads a prebuilt binary when enabled.
-	--
-	-- By default, we use the Lua implementation instead, but you may enable
-	-- the rust implementation via `'prefer_rust_with_warning'`
-	--
-	-- See `:help blink-cmp-config-fuzzy` for more information
 	fuzzy = { implementation = "lua" },
-
-	-- Shows a signature help window while you type arguments for a function
 	signature = { enabled = true },
 })
 
@@ -617,9 +513,9 @@ require("codecompanion").setup({
 	},
 })
 
-vim.keymap.set({ "n", "v" }, "<C-a>", "<cmd>CodeCompanionActions<cr>", { noremap = true, silent = true })
-vim.keymap.set({ "n", "v" }, "<LocalLeader>a", "<cmd>CodeCompanionChat Toggle<cr>", { noremap = true, silent = true })
-vim.keymap.set("v", "ga", "<cmd>CodeCompanionChat Add<cr>", { noremap = true, silent = true })
+vim.keymap.set({ "n", "v" }, "<C-a>", "<cmd>CodeCompanionActions<cr>", { silent = true })
+vim.keymap.set({ "n", "v" }, "<LocalLeader>a", "<cmd>CodeCompanionChat Toggle<cr>", { silent = true })
+vim.keymap.set("v", "ga", "<cmd>CodeCompanionChat Add<cr>", { silent = true })
 
 -- Expand 'cc' into 'CodeCompanion' in the command line
 vim.cmd([[cab cc CodeCompanion]])
