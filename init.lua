@@ -16,7 +16,9 @@ vim.o.shiftwidth = 4
 vim.o.scrolloff = 8
 vim.o.expandtab = true
 vim.o.smartindent = true
-vim.o.wrap = false
+vim.o.wrap = true
+vim.o.linebreak = true
+vim.o.breakindent = true
 vim.o.confirm = true
 
 vim.o.updatetime = 250
