@@ -32,7 +32,12 @@ require("codecompanion").setup({
 	},
 })
 
-vim.keymap.set({ "n", "v" }, "<C-a>", "<cmd>CodeCompanionActions<cr>", { silent = true })
+vim.keymap.set(
+	{ "n", "v" },
+	"<leader><leader>ai",
+	"<cmd>CodeCompanionActions<cr>",
+	{ silent = true, desc = "CodeCompanion [A]ct[i]ons" }
+)
 vim.keymap.set({ "n", "v" }, "<LocalLeader>a", "<cmd>CodeCompanionChat Toggle<cr>", { silent = true })
 vim.keymap.set("v", "ga", "<cmd>CodeCompanionChat Add<cr>", { silent = true })
 

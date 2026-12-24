@@ -82,10 +82,15 @@ vim.keymap.set("n", "L", "$")
 vim.keymap.set("n", "n", "nzzzv")
 vim.keymap.set("n", "N", "Nzzzv")
 
-vim.keymap.set("n", "J", "mz:m .+1<CR>`z")
-vim.keymap.set("n", "K", "mz:m .-2<CR>`z")
-vim.keymap.set("n", "j", "gj")
-vim.keymap.set("n", "k", "gk")
+-- Move line / selection up and down
+vim.keymap.set("n", "J", "mz:m .+1<CR>`z", { silent = true, desc = "Move line down" })
+vim.keymap.set("n", "K", "mz:m .-2<CR>`z", { silent = true, desc = "Move line up" })
+vim.keymap.set("x", "J", ":m '>+1<CR>gv", { silent = true, desc = "Move selection down" })
+vim.keymap.set("x", "K", ":m '<-2<CR>gv", { silent = true, desc = "Move selection up" })
+
+-- Move by screen line, but by real line with a count (so relative numbers match)
+vim.keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true })
+vim.keymap.set("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true })
 
 vim.keymap.set({ "n", "v" }, "<leader>d", [["_d]], { desc = "[D]elete without register" })
 vim.keymap.set("x", "<leader>p", [["_dP]], { desc = "[P]aste without register" })
@@ -94,7 +99,7 @@ vim.keymap.set("n", "Q", "<nop>")
 vim.keymap.set("v", "<", "<gv")
 vim.keymap.set("v", ">", ">gv")
 
-vim.keymap.set("n", "<leader><leader>rn", "<cmd>set relativenumber!<CR>")
+vim.keymap.set("n", "<leader>tr", "<cmd>set relativenumber!<CR>", { desc = "[T]oggle [R]elative numbers" })
 
 -- Keep the cursor at the end of the selection after yanking
 vim.keymap.set("x", "y", "ygv<Esc>", { silent = true })
@@ -299,7 +304,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 	group = vim.api.nvim_create_augroup("telescope-lsp-attach", { clear = true }),
 	callback = function(event)
 		local buf = event.buf
-		vim.keymap.set("n", "gr", builtin.lsp_references, { buffer = buf, desc = "[G]oto [R]eferences" })
+		vim.keymap.set("n", "grr", builtin.lsp_references, { buffer = buf, desc = "[G]oto [R]eferences" })
 		vim.keymap.set("n", "gi", builtin.lsp_implementations, { buffer = buf, desc = "[G]oto [I]mplementation" })
 		vim.keymap.set("n", "gd", builtin.lsp_definitions, { buffer = buf, desc = "[G]oto [D]efinition" })
 		vim.keymap.set("n", "gt", builtin.lsp_type_definitions, { buffer = buf, desc = "[G]oto [T]ype Definition" })
@@ -344,6 +349,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
 		map("<leader>.", vim.lsp.buf.code_action, "Code Action", { "n", "x" })
 		map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
+		map("gh", vim.lsp.buf.hover, "Hover documentation")
 
 		-- Highlight references of the word under the cursor while it rests there
 		local client = vim.lsp.get_client_by_id(event.data.client_id)
