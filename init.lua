@@ -67,7 +67,7 @@ local function toggle_term()
 end
 
 vim.keymap.set("n", "<leader><leader>t", toggle_term, { silent = true, desc = "[T]erminal" })
-vim.keymap.set("t", "<Esc><Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
+vim.keymap.set("t", "<S-Esc>", "<C-\\><C-n>", { desc = "Exit terminal mode" })
 
 vim.keymap.set("n", "<C-d>", "<C-d>zz")
 vim.keymap.set("n", "<C-u>", "<C-u>zz")
@@ -116,17 +116,9 @@ vim.keymap.set("n", "<C-S-l>", "<C-w>L", { desc = "Move window to the right" })
 vim.keymap.set("n", "<C-S-j>", "<C-w>J", { desc = "Move window to the lower" })
 vim.keymap.set("n", "<C-S-k>", "<C-w>K", { desc = "Move window to the upper" })
 
-local function reload_config()
-	for name in pairs(package.loaded) do
-		if name:match("^plugins%.") then
-			package.loaded[name] = nil
-		end
-	end
-	vim.cmd("source " .. vim.fn.expand("$MYVIMRC"))
-	vim.notify("⚡️ init.lua reloaded", vim.log.levels.INFO, { title = "Neovim" })
-end
-vim.keymap.set("n", "<leader><leader>r", reload_config, { desc = "[R]eload Neovim config" })
 vim.keymap.set("n", "<leader>q", vim.diagnostic.setloclist, { desc = "Open diagnostic [Q]uickfix list" })
+
+vim.diagnostic.config({ virtual_text = { current_line = true } })
 
 -- Builder func
 local function run_build(name, cmd, cwd)
@@ -318,6 +310,29 @@ vim.api.nvim_create_autocmd("LspAttach", {
 	end,
 })
 
+vim.pack.add({ { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" } })
+require("nvim-treesitter").install({
+	"go",
+	"gomod",
+	"gosum",
+	"python",
+	"markdown",
+	"markdown_inline",
+	"lua",
+	"vim",
+	"vimdoc",
+	"query",
+})
+vim.api.nvim_create_autocmd("FileType", {
+	desc = "Start treesitter highlighting and indent",
+	group = vim.api.nvim_create_augroup("treesitter-start", { clear = true }),
+	callback = function(event)
+		if pcall(vim.treesitter.start, event.buf) then
+			vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+		end
+	end,
+})
+
 vim.pack.add({
 	"https://github.com/lewis6991/async.nvim",
 	"https://github.com/theprimeagen/refactoring.nvim",
@@ -385,7 +400,8 @@ vim.api.nvim_create_autocmd("LspAttach", {
 })
 local servers = {
 	gopls = {},
-	stylua = {},
+	basedpyright = {},
+	ruff = {},
 
 	lua_ls = {
 		on_init = function(client)
@@ -424,6 +440,11 @@ local servers = {
 	},
 }
 
+local tools = {
+	"stylua",
+	"goimports",
+}
+
 vim.pack.add({
 	"https://github.com/neovim/nvim-lspconfig",
 	"https://github.com/mason-org/mason.nvim",
@@ -431,7 +452,9 @@ vim.pack.add({
 	"https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim",
 })
 require("mason").setup({})
-require("mason-tool-installer").setup({ ensure_installed = vim.tbl_keys(servers) })
+require("mason-tool-installer").setup({
+	ensure_installed = vim.list_extend(vim.tbl_keys(servers), tools),
+})
 
 for name, server in pairs(servers) do
 	vim.lsp.config(name, server)
@@ -446,6 +469,7 @@ require("conform").setup({
 		local enabled_filetypes = {
 			lua = true,
 			python = true,
+			go = true,
 		}
 		if enabled_filetypes[vim.bo[bufnr].filetype] then
 			return { timeout_ms = 500 }
@@ -459,6 +483,7 @@ require("conform").setup({
 	formatters_by_ft = {
 		python = { "ruff" },
 		lua = { "stylua" },
+		go = { "goimports", "gofmt" },
 	},
 })
 
@@ -485,7 +510,7 @@ require("blink.cmp").setup({
 		default = { "lsp", "path", "snippets" },
 	},
 	snippets = { preset = "luasnip" },
-	fuzzy = { implementation = "lua" },
+	fuzzy = { implementation = "prefer_rust_with_warning" },
 	signature = { enabled = true },
 })
 
