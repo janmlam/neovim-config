@@ -1,3 +1,5 @@
+vim.loader.enable()
+
 vim.g.mapleader = " "
 vim.g.maplocalleader = ","
 
@@ -15,7 +17,6 @@ vim.o.softtabstop = 4
 vim.o.shiftwidth = 4
 vim.o.scrolloff = 8
 vim.o.expandtab = true
-vim.o.smartindent = true
 vim.o.wrap = true
 vim.o.linebreak = true
 vim.o.breakindent = true
@@ -92,7 +93,7 @@ vim.keymap.set("x", "K", ":m '<-2<CR>gv", { silent = true, desc = "Move selectio
 vim.keymap.set("n", "j", "v:count == 0 ? 'gj' : 'j'", { expr = true })
 vim.keymap.set("n", "k", "v:count == 0 ? 'gk' : 'k'", { expr = true })
 
-vim.keymap.set({ "n", "v" }, "<leader>d", [["_d]], { desc = "[D]elete without register" })
+vim.keymap.set({ "n", "x" }, "<leader>d", [["_d]], { desc = "[D]elete without register" })
 vim.keymap.set("x", "<leader>p", [["_dP]], { desc = "[P]aste without register" })
 vim.keymap.set("n", "Q", "<nop>")
 
@@ -246,69 +247,61 @@ if vim.fn.executable("make") == 1 then
 	table.insert(telescope_plugins, "https://github.com/nvim-telescope/telescope-fzf-native.nvim")
 end
 
-vim.pack.add(telescope_plugins)
-local actions = require("telescope.actions")
-local builtin = require("telescope.builtin")
-local telescope = require("telescope")
-telescope.setup({
-	pickers = {
-		oldfiles = {
-			cwd_only = true,
-		},
-		buffers = {
-			ignore_current_buffer = true,
-			sort_lastused = true,
-		},
-	},
-	defaults = {
-		path_display = { "smart" },
-		mappings = {
-			i = {
-				["<C-x>"] = actions.delete_buffer,
+vim.schedule(function()
+	vim.pack.add(telescope_plugins)
+	local telescope = require("telescope")
+	telescope.setup({
+		pickers = {
+			oldfiles = {
+				cwd_only = true,
+			},
+			buffers = {
+				ignore_current_buffer = true,
+				sort_lastused = true,
 			},
 		},
-	},
-})
-pcall(telescope.load_extension, "fzf")
-pcall(telescope.load_extension, "ui-select")
-vim.keymap.set("n", "<leader>ss", builtin.builtin, { desc = "[S]earch [S]elect Telescope" })
-vim.keymap.set("n", "<leader>sa", builtin.live_grep, { desc = "[S]earch [A]nywhere by live grep" })
-vim.keymap.set("n", "<leader>sb", builtin.buffers, { desc = "[S] existing [B]uffers" })
-vim.keymap.set("n", "<leader>sc", builtin.commands, { desc = "[S]earch [C]ommands" })
-vim.keymap.set("n", "<leader>sd", builtin.diagnostics, { desc = "[S]earch [D]iagnostics" })
-vim.keymap.set("n", "<leader>se", builtin.oldfiles, { desc = '[S]earch R[E]cent Files ("." for repeat)' })
-vim.keymap.set("n", "<leader>sf", builtin.find_files, { desc = "[S]earch [F]iles" })
-vim.keymap.set("n", "<leader>sh", builtin.help_tags, { desc = "[S]earch [H]elp" })
-vim.keymap.set("n", "<leader>sk", builtin.keymaps, { desc = "[S]earch [K]eymaps" })
-vim.keymap.set("n", "<leader>sn", function()
-	builtin.find_files({ cwd = vim.fn.stdpath("config") })
-end, { desc = "[S]earch [N]eovim files" })
-vim.keymap.set("n", "<leader>sr", builtin.resume, { desc = "[S]earch [R]esume" })
-vim.keymap.set({ "n", "v" }, "<leader>sw", builtin.grep_string, { desc = "[S]earch current [W]ord" })
+		defaults = {
+			path_display = { "smart" },
+			mappings = {
+				i = {
+					["<C-x>"] = require("telescope.actions").delete_buffer,
+				},
+			},
+		},
+	})
+	pcall(telescope.load_extension, "fzf")
+	pcall(telescope.load_extension, "ui-select")
+end)
+
+local function picker(name, opts)
+	return function()
+		require("telescope.builtin")[name](opts)
+	end
+end
+
+vim.keymap.set("n", "<leader>ss", picker("builtin"), { desc = "[S]earch [S]elect Telescope" })
+vim.keymap.set("n", "<leader>sa", picker("live_grep"), { desc = "[S]earch [A]nywhere by live grep" })
+vim.keymap.set("n", "<leader>sb", picker("buffers"), { desc = "[S] existing [B]uffers" })
+vim.keymap.set("n", "<leader>sc", picker("commands"), { desc = "[S]earch [C]ommands" })
+vim.keymap.set("n", "<leader>sd", picker("diagnostics"), { desc = "[S]earch [D]iagnostics" })
+vim.keymap.set("n", "<leader>se", picker("oldfiles"), { desc = '[S]earch R[E]cent Files ("." for repeat)' })
+vim.keymap.set("n", "<leader>sf", picker("find_files"), { desc = "[S]earch [F]iles" })
+vim.keymap.set("n", "<leader>sh", picker("help_tags"), { desc = "[S]earch [H]elp" })
+vim.keymap.set("n", "<leader>sk", picker("keymaps"), { desc = "[S]earch [K]eymaps" })
+vim.keymap.set(
+	"n",
+	"<leader>sn",
+	picker("find_files", { cwd = vim.fn.stdpath("config") }),
+	{ desc = "[S]earch [N]eovim files" }
+)
+vim.keymap.set("n", "<leader>sr", picker("resume"), { desc = "[S]earch [R]esume" })
+vim.keymap.set({ "n", "x" }, "<leader>sw", picker("grep_string"), { desc = "[S]earch current [W]ord" })
 vim.keymap.set("n", "<leader>s/", function()
-	builtin.current_buffer_fuzzy_find(require("telescope.themes").get_dropdown({
+	require("telescope.builtin").current_buffer_fuzzy_find(require("telescope.themes").get_dropdown({
 		winblend = 10,
 		previewer = false,
 	}))
 end, { desc = "[S]earch by f[/]f in current buffer" })
-
-vim.api.nvim_create_autocmd("LspAttach", {
-	group = vim.api.nvim_create_augroup("telescope-lsp-attach", { clear = true }),
-	callback = function(event)
-		local buf = event.buf
-		vim.keymap.set("n", "grr", builtin.lsp_references, { buffer = buf, desc = "[G]oto [R]eferences" })
-		vim.keymap.set("n", "gi", builtin.lsp_implementations, { buffer = buf, desc = "[G]oto [I]mplementation" })
-		vim.keymap.set("n", "gd", builtin.lsp_definitions, { buffer = buf, desc = "[G]oto [D]efinition" })
-		vim.keymap.set("n", "gt", builtin.lsp_type_definitions, { buffer = buf, desc = "[G]oto [T]ype Definition" })
-		vim.keymap.set("n", "gO", builtin.lsp_document_symbols, { buffer = buf, desc = "Open Document Symbols" })
-		vim.keymap.set(
-			"n",
-			"gW",
-			builtin.lsp_dynamic_workspace_symbols,
-			{ buffer = buf, desc = "Open Workspace Symbols" }
-		)
-	end,
-})
 
 vim.pack.add({ { src = "https://github.com/nvim-treesitter/nvim-treesitter", version = "main" } })
 require("nvim-treesitter").install({
@@ -361,6 +354,12 @@ vim.api.nvim_create_autocmd("LspAttach", {
 			vim.keymap.set(mode or "n", keys, func, { buffer = event.buf, desc = "LSP: " .. desc })
 		end
 
+		map("grr", picker("lsp_references"), "[G]oto [R]eferences")
+		map("gi", picker("lsp_implementations"), "[G]oto [I]mplementation")
+		map("gd", picker("lsp_definitions"), "[G]oto [D]efinition")
+		map("gt", picker("lsp_type_definitions"), "[G]oto [T]ype Definition")
+		map("gO", picker("lsp_document_symbols"), "Open Document Symbols")
+		map("gW", picker("lsp_dynamic_workspace_symbols"), "Open Workspace Symbols")
 		map("<leader>rn", vim.lsp.buf.rename, "[R]e[n]ame")
 		map("<leader>.", vim.lsp.buf.code_action, "Code Action", { "n", "x" })
 		map("gD", vim.lsp.buf.declaration, "[G]oto [D]eclaration")
@@ -451,7 +450,7 @@ vim.pack.add({
 	"https://github.com/mason-org/mason-lspconfig.nvim",
 	"https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim",
 })
-require("mason").setup({})
+require("mason").setup()
 require("mason-tool-installer").setup({
 	ensure_installed = vim.list_extend(vim.tbl_keys(servers), tools),
 })
@@ -466,15 +465,8 @@ vim.pack.add({ "https://github.com/stevearc/conform.nvim" })
 require("conform").setup({
 	notify_on_error = false,
 	format_on_save = function(bufnr)
-		local enabled_filetypes = {
-			lua = true,
-			python = true,
-			go = true,
-		}
-		if enabled_filetypes[vim.bo[bufnr].filetype] then
+		if require("conform").formatters_by_ft[vim.bo[bufnr].filetype] then
 			return { timeout_ms = 500 }
-		else
-			return nil
 		end
 	end,
 	default_format_opts = {
@@ -483,7 +475,7 @@ require("conform").setup({
 	formatters_by_ft = {
 		python = { "ruff" },
 		lua = { "stylua" },
-		go = { "goimports", "gofmt" },
+		go = { "goimports" },
 	},
 })
 
@@ -492,26 +484,32 @@ vim.keymap.set({ "n", "v" }, "<leader>f", function()
 end, { desc = "[F]ormat buffer" })
 
 -- autocompletes
-vim.pack.add({ { src = "https://github.com/L3MON4D3/LuaSnip", version = vim.version.range("2.*") } })
-require("luasnip").setup({})
 vim.pack.add({ { src = "https://github.com/saghen/blink.cmp", version = vim.version.range("1.*") } })
-require("blink.cmp").setup({
-	keymap = {
-		preset = "default",
-		["<C-CR>"] = { "select_and_accept", "fallback" },
-	},
-	appearance = {
-		nerd_font_variant = "mono",
-	},
-	completion = {
-		documentation = { auto_show = false, auto_show_delay_ms = 500 },
-	},
-	sources = {
-		default = { "lsp", "path", "snippets" },
-	},
-	snippets = { preset = "luasnip" },
-	fuzzy = { implementation = "prefer_rust_with_warning" },
-	signature = { enabled = true },
+vim.api.nvim_create_autocmd({ "InsertEnter", "CmdlineEnter" }, {
+	group = vim.api.nvim_create_augroup("lazy-completion", { clear = true }),
+	once = true,
+	callback = function()
+		vim.pack.add({ { src = "https://github.com/L3MON4D3/LuaSnip", version = vim.version.range("2.*") } })
+		require("luasnip").setup({})
+		require("blink.cmp").setup({
+			keymap = {
+				preset = "default",
+				["<C-CR>"] = { "select_and_accept", "fallback" },
+			},
+			appearance = {
+				nerd_font_variant = "mono",
+			},
+			completion = {
+				documentation = { auto_show = false },
+			},
+			sources = {
+				default = { "lsp", "path", "snippets" },
+			},
+			snippets = { preset = "luasnip" },
+			fuzzy = { implementation = "prefer_rust_with_warning" },
+			signature = { enabled = true },
+		})
+	end,
 })
 
 -- Load modules
